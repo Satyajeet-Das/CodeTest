@@ -13,3 +13,142 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  username      String          @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  role          Role            @default(USER)
+  avatarUrl     String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  submissions   Submission[]
+  progress      UserProgress[]
+  testAttempts  TestAttempt[]
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+model Problem {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  title         String
+  description   String          @db.Text
+  difficulty    Difficulty
+  category      String[]
+  tags          String[]
+  examples      Json
+  constraints   String?
+  hints         String[]
+  starterCode   Json            // { python: "def solution():", javascript: "function solution() {}" }
+  testCases     TestCase[]
+  submissions   Submission[]
+  progress      UserProgress[]
+  acceptance    Float           @default(0)
+  totalAttempts Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  @@index([difficulty, category])
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model TestCase {
+  id          String   @id @default(cuid())
+  problemId   String
+  input       Json
+  output      Json
+  explanation String?
+  isHidden    Boolean  @default(false)
+  weight      Int      @default(1)
+  timeLimit   Int      @default(2000)  // milliseconds
+  memoryLimit Int      @default(256)   // MB
+  
+  problem     Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  
+  @@index([problemId])
+}
+
+model Submission {
+  id          String           @id @default(cuid())
+  userId      String
+  problemId   String
+  code        String           @db.Text
+  language    Language
+  status      SubmissionStatus
+  runtime     Int?             // milliseconds
+  memory      Int?             // KB
+  testsPassed Int              @default(0)
+  testsTotal  Int
+  errorMsg    String?          @db.Text
+  submittedAt DateTime         @default(now())
+  
+  user        User             @relation(fields: [userId], references: [id])
+  problem     Problem          @relation(fields: [problemId], references: [id])
+  
+  @@index([userId, problemId])
+  @@index([status])
+}
+
+enum Language {
+  PYTHON
+  JAVASCRIPT
+  JAVA
+  CPP
+  TYPESCRIPT
+}
+
+enum SubmissionStatus {
+  PENDING
+  RUNNING
+  ACCEPTED
+  WRONG_ANSWER
+  TIME_LIMIT_EXCEEDED
+  MEMORY_LIMIT_EXCEEDED
+  RUNTIME_ERROR
+  COMPILATION_ERROR
+}
+
+model UserProgress {
+  id            String   @id @default(cuid())
+  userId        String
+  problemId     String
+  solved        Boolean  @default(false)
+  attempts      Int      @default(0)
+  bestRuntime   Int?
+  bestMemory    Int?
+  lastAttemptAt DateTime @updatedAt
+  solvedAt      DateTime?
+  
+  user          User     @relation(fields: [userId], references: [id])
+  problem       Problem  @relation(fields: [problemId], references: [id])
+  
+  @@unique([userId, problemId])
+  @@index([userId])
+}
+
+model TestAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  testId      String
+  startedAt   DateTime @default(now())
+  submittedAt DateTime?
+  score       Float?
+  answers     Json
+  timeSpent   Int?     // seconds
+  
+  user        User     @relation(fields: [userId], references: [id])
+}
