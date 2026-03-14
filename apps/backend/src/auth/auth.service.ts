@@ -1,7 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
-import { RegisterDto, LoginDto } from './dto/auth.dto';
+import { CreateUserDto } from '../auth/dto/create-user.dto';
+import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthService {
@@ -10,8 +11,8 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async register(registerDto: RegisterDto) {
-    const user = await this.usersService.create(registerDto);
+  async register(createUserDto: CreateUserDto) {
+    const user = await this.usersService.create(createUserDto);
     const token = this.generateToken(user);
 
     return {
@@ -31,15 +32,10 @@ export class AuthService {
 
     const token = this.generateToken(user);
 
+    const { passwordHash, ...result } = user;
+
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
+      user: result,
       access_token: token,
     };
   }
@@ -53,9 +49,5 @@ export class AuthService {
     };
 
     return this.jwtService.sign(payload);
-  }
-
-  async validateUser(userId: string) {
-    return this.usersService.findById(userId);
   }
 }
